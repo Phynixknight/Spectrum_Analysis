@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>滴定光谱反应趋势分析</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@300;500;700&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f4ef;
+      --ink: #1c1a17;
+      --muted: #6f665c;
+      --accent: #c85b3a;
+      --accent-2: #1f5e5a;
+      --accent-3: #7a3e9d;
+      --card: #fffaf4;
+      --grid: #e9dfd4;
+      --shadow: rgba(28, 26, 23, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(1000px 600px at 20% 0%, #f5e7d8, transparent),
+                  radial-gradient(900px 500px at 100% 10%, #e7efe9, transparent),
+                  var(--bg);
+      color: var(--ink);
+    }
+    header {
+      padding: 32px 40px 16px;
+      display: flex;
+      align-items: baseline;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      font-family: "Fraunces", serif;
+      font-weight: 700;
+      font-size: 32px;
+      margin: 0;
+      letter-spacing: 0.5px;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 24px;
+      padding: 0 40px 40px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--grid);
+      box-shadow: 0 10px 30px var(--shadow);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .result-panel {
+      position: relative;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .result-panel.loading {
+      opacity: 0.55;
+      transform: translateY(2px);
+    }
+    .result-panel.ready {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .stack {
+      display: grid;
+      gap: 20px;
+    }
+    .hero {
+      padding: 16px 20px 12px;
+      border-left: 6px solid var(--accent);
+    }
+    .hero h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .section-title,
+    .hero h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-badge {
+      font-size: 11px;
+      line-height: 1;
+      border-radius: 999px;
+      border: 1px solid #d9c9b6;
+      color: #8b7e71;
+      background: #fff;
+      padding: 4px 8px;
+    }
+    .step-badge.done {
+      border-color: #1f5e5a;
+      color: #1f5e5a;
+      background: #edf8f7;
+      font-weight: 600;
+    }
+    .hero small { color: var(--muted); }
+
+    .chart-wrap {
+      position: relative;
+      height: 360px;
+    }
+    .chart-wrap.small { height: 240px; }
+    .chart-wrap.tiny { height: 180px; }
+
+    .section-title {
+      font-weight: 600;
+      margin: 0 0 10px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .legend button {
+      border: 1px solid var(--grid);
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .legend button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #labelLegend button {
+      color: #1f2937;
+      background: #fffaf2;
+      border-color: #d9c9b6;
+    }
+    #labelLegend button.active {
+      font-weight: 600;
+    }
+
+    .summary {
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .insight-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .insight-item {
+      border: 1px solid var(--grid);
+      border-radius: 10px;
+      background: #fff;
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+    .metrics-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--grid);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .metrics-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .metrics-table th,
+    .metrics-table td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid #eee4d7;
+      vertical-align: top;
+    }
+    .metrics-table th {
+      background: #f8efe4;
+      color: #5a4f44;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .metrics-table tr:last-child td {
+      border-bottom: none;
+    }
+    .cap-note {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .cap-mode {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .cap-mode select {
+      width: auto;
+      min-width: 140px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    .control-group {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .control-group label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input[type="file"], select, input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--grid);
+      font-size: 13px;
+      background: #fff;
+    }
+    button.primary {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--accent-2);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .status {
+      padding: 8px 10px;
+      background: #fff;
+      border: 1px dashed var(--grid);
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 36px;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 2px solid #d9c9b6;
+      border-top-color: #1f5e5a;
+      animation: spin 0.8s linear infinite;
+      flex: 0 0 auto;
+    }
+    .status-note {
+      margin-top: 3px;
+      font-size: 11px;
+      color: #8b7e71;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      header { padding: 24px; }
+      .layout { padding: 0 24px 32px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>滴定光谱反应趋势分析</h1>
+    <p>上传反应 CSV → 自动去除荧光干扰 → 生成反应物/产物/杂质趋势 + 关键位点</p>
+  </header>
+
+  <main class="layout">
+    <section class="stack">
+      <div class="panel result-panel" id="panelInstrument">
+        <div class="section-title">光谱仪参数与准确率上限评估</div>
+        <div class="metrics-table-wrap">
+          <table class="metrics-table" id="instrumentTable"></table>
+        </div>
+        <div class="cap-mode">
+          <span>上限模式</span>
+          <select id="capMode">
+            <option value="conservative" selected>保守估计（推荐）</option>
+            <option value="optimistic">乐观估计</option>
+          </select>
+        </div>
+        <div class="cap-note" id="instrumentCapNote"></div>
+      </div>
+
+      <div class="panel hero result-panel" id="panelProgress">
+        <h2>反应进度（光谱主导）</h2>
+        <small>主视图：基于光谱主成分的反应进度曲线</small>
+        <div class="chart-wrap" id="trendChart"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel result-panel" id="panelHeatmap">
+          <div class="section-title">关键波段热力图</div>
+          <div class="chart-wrap small" id="heatmapChart"></div>
+        </div>
+        <div class="panel result-panel" id="panelPca">
+          <div class="section-title">PC1 / PC2 轨迹</div>
+          <div class="chart-wrap small" id="pcaChart"></div>
+        </div>
+      </div>
+
+      <div class="panel result-panel" id="panelBaseline">
+        <div class="section-title">荧光干扰趋势</div>
+        <div class="chart-wrap tiny" id="baselineChart"></div>
+        <div class="summary" id="baselineSummary"></div>
+      </div>
+
+      <div class="panel result-panel" id="panelLabel">
+        <div class="section-title">标注物质摩尔比（可选）</div>
+        <div class="legend" id="labelLegend"></div>
+        <div class="chart-wrap small" id="labelChart"></div>
+      </div>
+
+      <div class="panel result-panel" id="panelSpectral">
+        <div class="section-title">代表性光谱趋势</div>
+        <div class="legend" id="spectralLegend"></div>
+        <div class="chart-wrap small" id="spectralChart"></div>
+        <div class="insight-list" id="spectralReasons"></div>
+      </div>
+    </section>
+
+    <aside class="stack">
+      <div class="panel result-panel" id="panelKeyPoints">
+        <div class="section-title">上传与参数</div>
+        <div class="control-group">
+          <label>反应 CSV</label>
+          <input type="file" id="csvFile" accept=".csv" />
+        </div>
+        <div class="control-group">
+          <label>基线方法</label>
+          <select id="baselineMethod">
+            <option value="percentile" selected>Percentile (推荐)</option>
+            <option value="als">ALS</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>光谱趋势提取</label>
+          <select id="spectralMethod">
+            <option value="hybrid" selected>Hybrid（推荐）</option>
+            <option value="corr">相关性匹配（拟合标注）</option>
+            <option value="nmf">NMF组分分解</option>
+            <option value="mcrals">MCR-ALS组分分解</option>
+            <option value="dtw">DTW模板匹配</option>
+            <option value="pca">PCA聚合</option>
+          </select>
+        </div>
+        <div id="percentileParams">
+          <div class="control-group">
+            <label>Percentile</label>
+            <input type="number" id="percentile" value="10" min="1" max="50" />
+          </div>
+          <div class="control-group">
+            <label>Window</label>
+            <input type="number" id="win" value="201" min="51" step="10" />
+          </div>
+          <div class="control-group">
+            <label>Sigma</label>
+            <input type="number" id="sigma" value="30" min="1" step="1" />
+          </div>
+        </div>
+        <div id="alsParams" style="display:none;">
+          <div class="control-group">
+            <label>ALS λ</label>
+            <input type="text" id="als_lam" value="1e6" />
+          </div>
+          <div class="control-group">
+            <label>ALS p</label>
+            <input type="text" id="als_p" value="0.01" />
+          </div>
+          <div class="control-group">
+            <label>ALS niter</label>
+            <input type="number" id="als_niter" value="10" min="5" max="50" />
+          </div>
+          <div class="control-group">
+            <label>ALS downsample</label>
+            <input type="number" id="als_downsample" value="5" min="1" max="20" />
+          </div>
+        </div>
+        <button class="primary" id="analyzeBtn">开始分析</button>
+        <div class="status" id="statusBox">等待上传</div>
+      </div>
+
+      <div class="panel">
+        <div class="section-title">关键位点</div>
+        <div class="summary" id="keyPoints"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script>
+    const statusBox = document.getElementById('statusBox');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const baselineMethod = document.getElementById('baselineMethod');
+    const capModeSelect = document.getElementById('capMode');
+    const percentileParams = document.getElementById('percentileParams');
+    const alsParams = document.getElementById('alsParams');
+    let currentSummary = null;
+    let spectralPollTimer = null;
+    let baseProgressPollTimer = null;
+    let partialPollTimer = null;
+    let lastPartialStep = 'queued';
+    const panelIds = [
+      'panelInstrument',
+      'panelKeyPoints',
+      'panelProgress',
+      'panelHeatmap',
+      'panelPca',
+      'panelBaseline',
+      'panelLabel',
+      'panelSpectral'
+    ];
+    const backendStepFlow = ['init', 'read_csv', 'baseline', 'pca_change_points', 'material_trends', 'spectral_trends', 'assemble_summary', 'completed'];
+    const backendStepToPanels = {
+      init: [],
+      read_csv: [],
+      baseline: ['panelBaseline'],
+      pca_change_points: ['panelProgress', 'panelPca', 'panelHeatmap'],
+      material_trends: ['panelLabel'],
+      spectral_trends: ['panelSpectral'],
+      assemble_summary: ['panelKeyPoints', 'panelInstrument'],
+      completed: panelIds
+    };
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function attachStepBadges() {
+      document.querySelectorAll('.result-panel').forEach(panel => {
+        const title = panel.querySelector('.section-title, .hero h2');
+        if (!title || title.querySelector('.step-badge')) return;
+        const badge = document.createElement('span');
+        badge.className = 'step-badge';
+        badge.textContent = '待加载';
+        title.appendChild(badge);
+      });
+    }
+
+    function setPanelState(panelId, state, text) {
+      const panel = document.getElementById(panelId);
+      if (!panel) return;
+      panel.classList.remove('loading', 'ready');
+      if (state === 'loading') panel.classList.add('loading');
+      if (state === 'ready') panel.classList.add('ready');
+      const badge = panel.querySelector('.step-badge');
+      if (badge) {
+        badge.textContent = text || (state === 'ready' ? '已完成' : '进行中');
+        badge.classList.toggle('done', state === 'ready');
+      }
+    }
+
+    function setAllPanelsLoading() {
+      panelIds.forEach((id) => setPanelState(id, 'loading', '等待中'));
+      d3.select('#trendChart').selectAll('*').remove();
+      d3.select('#heatmapChart').selectAll('*').remove();
+      d3.select('#pcaChart').selectAll('*').remove();
+      d3.select('#baselineChart').selectAll('*').remove();
+      d3.select('#labelChart').selectAll('*').remove();
+      d3.select('#spectralChart').selectAll('*').remove();
+      d3.select('#labelLegend').selectAll('*').remove();
+      d3.select('#spectralLegend').selectAll('*').remove();
+      document.getElementById('baselineSummary').innerHTML = '';
+      document.getElementById('keyPoints').innerHTML = '';
+      document.getElementById('spectralReasons').innerHTML = '';
+      document.getElementById('instrumentTable').innerHTML = '';
+      document.getElementById('instrumentCapNote').innerHTML = '';
+    }
+
+    function syncPanelsByBackendStep(step, status) {
+      const safeStep = backendStepToPanels[step] ? step : 'init';
+      const stepIndex = backendStepFlow.indexOf(safeStep);
+      const completed = new Set();
+      for (let i = 0; i <= stepIndex; i++) {
+        const s = backendStepFlow[i];
+        (backendStepToPanels[s] || []).forEach(p => completed.add(p));
+      }
+      panelIds.forEach((panelId) => {
+        if (completed.has(panelId)) {
+          setPanelState(panelId, 'ready', '后端完成');
+        } else {
+          setPanelState(panelId, 'loading', '等待中');
+        }
+      });
+      const currentPanels = backendStepToPanels[safeStep] || [];
+      if (status === 'running' && currentPanels.length) {
+        const currentPanel = currentPanels[currentPanels.length - 1];
+        if (!completed.has(currentPanel) || safeStep !== 'completed') {
+          setPanelState(currentPanel, 'loading', '后端进行中');
+        }
+      }
+      if (status === 'error' && currentPanels.length) {
+        setPanelState(currentPanels[currentPanels.length - 1], 'loading', '后端失败');
+      }
+    }
+
+    function startBaseProgressPolling(jobId) {
+      if (baseProgressPollTimer) clearInterval(baseProgressPollTimer);
+      const poll = async () => {
+        try {
+          const res = await fetch(`/analyze_progress/${jobId}`);
+          const data = await res.json();
+          const done = Number.isFinite(data.done) ? data.done : 0;
+          const total = Number.isFinite(data.total) ? data.total : 7;
+          const message = data.message || '基础分析进行中...';
+          syncPanelsByBackendStep(data.step, data.status);
+          if (data.status === 'error') {
+            setStatus(`${message}`, false);
+            stopBaseProgressPolling();
+            return;
+          }
+          setStatus(`基础分析 ${done}/${total}：${message}`, true, '后端实时进度，图表会按完成顺序逐个显示');
+        } catch (_) {
+          setStatus('基础分析进行中...', true, '后端实时进度同步中');
+        }
+      };
+      poll();
+      baseProgressPollTimer = setInterval(poll, 700);
+    }
+
+    function stopBaseProgressPolling() {
+      if (!baseProgressPollTimer) return;
+      clearInterval(baseProgressPollTimer);
+      baseProgressPollTimer = null;
+    }
+
+    function stopPartialPolling() {
+      if (!partialPollTimer) return;
+      clearInterval(partialPollTimer);
+      partialPollTimer = null;
+    }
+
+    function applyPartialSummary(partial) {
+      if (!partial || typeof partial !== 'object') return;
+      currentSummary = { ...(currentSummary || {}), ...partial };
+      const has = (k) => Object.prototype.hasOwnProperty.call(partial, k);
+
+      if (has('baseline_mean_series') || has('baseline_method')) {
+        renderBaseline(currentSummary);
+        setPanelState('panelBaseline', 'ready', '已显示');
+      }
+      if (has('reaction_progress')) {
+        renderReactionProgress(currentSummary);
+        setPanelState('panelProgress', 'ready', '已显示');
+      }
+      if (has('pca_scores')) {
+        renderPCA(currentSummary);
+        setPanelState('panelPca', 'ready', '已显示');
+      }
+      if (has('heatmap_values')) {
+        renderHeatmap(currentSummary);
+        setPanelState('panelHeatmap', 'ready', '已显示');
+      }
+      if (has('trend_series')) {
+        renderLabelTrends(currentSummary);
+        setPanelState('panelLabel', 'ready', '已显示');
+      }
+      if (has('spectral_representatives') || has('spectral_point_trends')) {
+        renderSpectralTrends(currentSummary);
+        setPanelState('panelSpectral', 'ready', '已显示');
+      }
+      if (has('instrument_analysis')) {
+        renderInstrumentPanel(currentSummary);
+        setPanelState('panelInstrument', 'ready', '已显示');
+      }
+      if (has('key_waves') || has('change_points_time') || has('trend_series')) {
+        renderSummary(currentSummary);
+        setPanelState('panelKeyPoints', 'ready', '已显示');
+      }
+    }
+
+    function startPartialPolling(jobId) {
+      if (partialPollTimer) clearInterval(partialPollTimer);
+      const poll = async () => {
+        try {
+          const res = await fetch(`/analyze_partial/${jobId}`);
+          const data = await res.json();
+          const step = data.updated_at_step || 'queued';
+          if (step === lastPartialStep && step !== 'completed') return;
+          lastPartialStep = step;
+          applyPartialSummary(data.summary || {});
+          if (step === 'completed') {
+            stopPartialPolling();
+          }
+        } catch (_) {}
+      };
+      poll();
+      partialPollTimer = setInterval(poll, 500);
+    }
+
+    function legendTextColor(hex) {
+      const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || '');
+      if (!m) return '#ffffff';
+      const r = parseInt(m[1], 16);
+      const g = parseInt(m[2], 16);
+      const b = parseInt(m[3], 16);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.62 ? '#111827' : '#ffffff';
+    }
+
+    function setStatus(message, loading = false, note = '') {
+      if (!loading) {
+        statusBox.textContent = message;
+        return;
+      }
+      statusBox.innerHTML = `
+        <div class="status-row"><span class="spinner"></span><span>${message}</span></div>
+        ${note ? `<div class="status-note">${note}</div>` : ''}
+      `;
+    }
+
+    baselineMethod.addEventListener('change', () => {
+      if (baselineMethod.value === 'als') {
+        alsParams.style.display = 'block';
+        percentileParams.style.display = 'none';
+      } else {
+        alsParams.style.display = 'none';
+        percentileParams.style.display = 'block';
+      }
+    });
+
+    capModeSelect.addEventListener('change', () => {
+      if (currentSummary) renderInstrumentPanel(currentSummary);
+    });
+
+    analyzeBtn.addEventListener('click', async () => {
+      const fileInput = document.getElementById('csvFile');
+      if (!fileInput.files.length) {
+        setStatus('请先选择 CSV 文件');
+        return;
+      }
+
+      if (spectralPollTimer) {
+        clearInterval(spectralPollTimer);
+        spectralPollTimer = null;
+      }
+      stopPartialPolling();
+      stopBaseProgressPolling();
+      lastPartialStep = 'queued';
+      const baseJobId = Math.random().toString(16).slice(2, 14);
+      attachStepBadges();
+      setAllPanelsLoading();
+      startBaseProgressPolling(baseJobId);
+      startPartialPolling(baseJobId);
+      const form = new FormData();
+      form.append('file', fileInput.files[0]);
+      form.append('base_job_id', baseJobId);
+      form.append('baseline_method', baselineMethod.value);
+      form.append('percentile', document.getElementById('percentile').value);
+      form.append('win', document.getElementById('win').value);
+      form.append('sigma', document.getElementById('sigma').value);
+      form.append('als_lam', document.getElementById('als_lam').value);
+      form.append('als_p', document.getElementById('als_p').value);
+      form.append('als_niter', document.getElementById('als_niter').value);
+      form.append('als_downsample', document.getElementById('als_downsample').value);
+      form.append('spectral_method', document.getElementById('spectralMethod').value);
+
+      try {
+        const res = await fetch('/analyze', { method: 'POST', body: form });
+        const rawText = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(rawText);
+        } catch (jsonErr) {
+          throw new Error(`服务器返回非JSON (${res.status}): ${rawText.slice(0, 120)}`);
+        }
+        if (!res.ok) {
+          const detail = data.details ? `；${data.details}` : '';
+          throw new Error(`${data.error || 'analysis failed'}${detail}`);
+        }
+        stopPartialPolling();
+        stopBaseProgressPolling();
+        await renderAllInStages(data);
+        if (data.spectral_async && data.spectral_job_id) {
+          startSpectralPolling(data.spectral_job_id);
+        }
+      } catch (err) {
+        stopPartialPolling();
+        stopBaseProgressPolling();
+        setStatus('分析失败：' + err.message);
+      }
+    });
+
+    async function renderAllInStages(data) {
+      currentSummary = data.summary || {};
+      const steps = [
+        { panelId: 'panelInstrument', label: '光谱仪参数表', fn: renderInstrumentPanel },
+        { panelId: 'panelKeyPoints', label: '关键位点摘要', fn: renderSummary },
+        { panelId: 'panelProgress', label: '反应进度主图', fn: renderReactionProgress },
+        { panelId: 'panelHeatmap', label: '关键波段热力图', fn: renderHeatmap },
+        { panelId: 'panelPca', label: 'PC1 / PC2 轨迹', fn: renderPCA },
+        { panelId: 'panelBaseline', label: '荧光干扰趋势', fn: renderBaseline },
+        { panelId: 'panelLabel', label: '标注物质趋势', fn: renderLabelTrends },
+        { panelId: 'panelSpectral', label: '代表性光谱趋势', fn: renderSpectralTrends }
+      ];
+
+      for (let i = 0; i < steps.length; i++) {
+        const step = steps[i];
+        setStatus(`结果渲染第${i + 1}/${steps.length}步：${step.label}`, true, '已完成模块会先显示');
+        setPanelState(step.panelId, 'loading', '渲染中');
+        await sleep(20);
+        step.fn(currentSummary);
+        setPanelState(step.panelId, 'ready', '已完成');
+        await sleep(30);
+      }
+
+      if (currentSummary.spectral_async_pending) {
+        setStatus('基础分析完成，代表性光谱趋势精炼中...', true, '已展示快速结果，后台完成后自动刷新');
+      } else {
+        setStatus('分析完成');
+      }
+    }
+
+    function renderInstrumentPanel(summary) {
+      const table = document.getElementById('instrumentTable');
+      const note = document.getElementById('instrumentCapNote');
+      const ia = summary.instrument_analysis || {};
+      const rows = ia.table_rows || [];
+      const upper = ia.reaction_accuracy_upper_bound || {};
+      const modes = upper.modes || {};
+      if (upper.default_mode && capModeSelect.value !== upper.default_mode && modes[upper.default_mode]) {
+        capModeSelect.value = upper.default_mode;
+      }
+      const selectedMode = capModeSelect.value || upper.default_mode || 'conservative';
+      const modeMetrics = modes[selectedMode] || {};
+
+      if (!rows.length) {
+        table.innerHTML = '<tr><td style="padding:10px;color:#8b7e71;">暂无仪器参数评估结果</td></tr>';
+        note.textContent = '';
+        return;
+      }
+
+      const body = rows.map(r => (
+        `<tr><td>${r.name || '-'}</td><td>${r.value || '-'}</td><td>${r.impact || '-'}</td></tr>`
+      )).join('');
+      table.innerHTML = `
+        <thead>
+          <tr><th>参数</th><th>估计值</th><th>影响说明</th></tr>
+        </thead>
+        <tbody>${body}</tbody>
+      `;
+
+      const legacyValue = typeof upper.value_pct === 'number' ? upper.value_pct : null;
+      const value = typeof modeMetrics.value_pct === 'number' ? modeMetrics.value_pct : legacyValue;
+      const low = typeof modeMetrics.range_low_pct === 'number' ? modeMetrics.range_low_pct : upper.range_low_pct;
+      const high = typeof modeMetrics.range_high_pct === 'number' ? modeMetrics.range_high_pct : upper.range_high_pct;
+      const modeLabel = selectedMode === 'optimistic' ? '乐观估计' : '保守估计';
+      const cons = modes.conservative || {};
+      const opt = modes.optimistic || {};
+      note.innerHTML = `反应准确评估上限（${modeLabel}）：<strong>${(value ?? 0).toFixed(2)}%</strong>（区间 ${(low ?? 0).toFixed(2)}% ~ ${(high ?? 0).toFixed(2)}%）。<br/>保守 ${(cons.value_pct ?? 0).toFixed(2)}% ｜ 乐观 ${(opt.value_pct ?? 0).toFixed(2)}%。<br/>${upper.note || ''}`;
+    }
+
+    function startSpectralPolling(jobId) {
+      if (spectralPollTimer) clearInterval(spectralPollTimer);
+      const poll = async () => {
+        try {
+          const res = await fetch(`/spectral/${jobId}`);
+          const data = await res.json();
+          if (!res.ok) {
+            setStatus('代表性光谱趋势计算失败：' + (data.error || '未知错误'));
+            clearInterval(spectralPollTimer);
+            spectralPollTimer = null;
+            return;
+          }
+          if (data.status === 'running') {
+            setPanelState('panelSpectral', 'loading', '精炼中');
+            setStatus('代表性光谱趋势异步计算中...', true, '可继续查看其余结果，完成后自动刷新');
+            return;
+          }
+          if (data.status === 'done') {
+            clearInterval(spectralPollTimer);
+            spectralPollTimer = null;
+            currentSummary = { ...(currentSummary || {}), ...(data.payload || {}) };
+            renderSummary(currentSummary);
+            renderSpectralTrends(currentSummary);
+            setPanelState('panelSpectral', 'ready', '已更新');
+            setStatus('分析完成');
+          }
+        } catch (e) {
+          clearInterval(spectralPollTimer);
+          spectralPollTimer = null;
+          setStatus('代表性光谱趋势轮询失败：' + e.message);
+        }
+      };
+      poll();
+      spectralPollTimer = setInterval(poll, 2000);
+    }
+
+    function renderSummary(summary) {
+      const box = document.getElementById('keyPoints');
+      const cp = summary.change_points_time || [];
+      const keyWaves = summary.key_waves || [];
+      const trends = summary.trend_series || [];
+      const reps = summary.trend_representatives || {};
+      const dominant = reps['变化最大'];
+      const spectralMethodMap = {
+        hybrid: 'Hybrid',
+        corr: '相关性匹配',
+        nmf: 'NMF组分',
+        mcrals: 'MCR-ALS',
+        dtw: 'DTW模板匹配',
+        pca: 'PCA聚合'
+      };
+      const pending = !!summary.spectral_async_pending;
+      const target = spectralMethodMap[summary.spectral_target_method] || summary.spectral_target_method || '';
+      const current = spectralMethodMap[summary.spectral_method] || summary.spectral_method || '-';
+      const spectralMethod = pending ? `快速预览(${current})，异步目标(${target || '-'})` : current;
+      const categoryCount = trends.reduce((acc, t) => {
+        acc[t.category] = (acc[t.category] || 0) + 1;
+        return acc;
+      }, {});
+
+      box.innerHTML = '';
+      box.innerHTML += `<div>关键波段：${keyWaves.map(d => Math.round(d)).join(', ')}</div>`;
+      box.innerHTML += `<div>关键时间点：${cp.join(' / ')}</div>`;
+      box.innerHTML += `<div>物质分类：${Object.entries(categoryCount).map(([k, v]) => `${k} ${v}`).join('，')}</div>`;
+      box.innerHTML += `<div>光谱趋势提取方法：${spectralMethod}</div>`;
+      if (dominant) {
+        box.innerHTML += `<div>变化最大趋势：${dominant.name}（${dominant.category}，Δ=${(dominant.delta ?? 0).toFixed(4)}）</div>`;
+      }
+    }
+
+    function renderReactionProgress(summary) {
+      const chart = d3.select('#trendChart');
+      chart.selectAll('*').remove();
+
+      const series = summary.reaction_progress || [];
+      if (!series.length) {
+        chart.append('div').text('无反应进度数据').style('color', '#999');
+        return;
+      }
+
+      const width = chart.node().clientWidth;
+      const height = chart.node().clientHeight;
+      const margin = { top: 20, right: 40, bottom: 40, left: 60 };
+      const svg = chart.append('svg').attr('width', width).attr('height', height);
+
+      const x = d3.scaleLinear().domain([0, series.length - 1]).range([margin.left, width - margin.right]);
+      const y = d3.scaleLinear().domain([0, 1]).range([height - margin.bottom, margin.top]);
+      const line = d3.line().x((d, i) => x(i)).y(d => y(d));
+
+      svg.append('path')
+        .datum(series)
+        .attr('fill', 'none')
+        .attr('stroke', '#c85b3a')
+        .attr('stroke-width', 3)
+        .attr('d', line);
+
+      svg.append('g')
+        .attr('transform', `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).ticks(5));
+      svg.append('g')
+        .attr('transform', `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(5));
+    }
+
+    function renderLabelTrends(summary) {
+      const chart = d3.select('#labelChart');
+      chart.selectAll('*').remove();
+      const legend = d3.select('#labelLegend');
+      legend.selectAll('*').remove();
+
+      const trends = summary.trend_series || [];
+      if (!trends.length) {
+        chart.append('div').text('无标注物质数据').style('color', '#999');
+        return;
+      }
+
+      const width = chart.node().clientWidth;
+      const height = chart.node().clientHeight;
+      const margin = { top: 20, right: 40, bottom: 40, left: 60 };
+      const svg = chart.append('svg').attr('width', width).attr('height', height);
+
+      const allValues = trends.flatMap(t => t.values || []);
+      const x = d3.scaleLinear().domain([0, trends[0].values.length - 1]).range([margin.left, width - margin.right]);
+      const y = d3.scaleLinear()
+        .domain([d3.min(allValues), d3.max(allValues)]).nice()
+        .range([height - margin.bottom, margin.top]);
+
+      const categoryColors = {
+        '反应物': '#1f5e5a',
+        '产物': '#c85b3a',
+        '中间加入物质': '#2563eb',
+        '中间生成物': '#7a3e9d',
+        '中间体/杂质': '#7a3e9d',
+        '杂质': '#c39b2a'
+      };
+
+      function contrastTextColor(hex) {
+        const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || '');
+        if (!m) return '#111827';
+        const r = parseInt(m[1], 16);
+        const g = parseInt(m[2], 16);
+        const b = parseInt(m[3], 16);
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return luminance > 0.62 ? '#111827' : '#ffffff';
+      }
+
+      function setLegendButtonStyle(btn, color, isActive) {
+        const c = color || '#333';
+        if (isActive) {
+          btn.style('background', c)
+            .style('border-color', c)
+            .style('color', contrastTextColor(c));
+        } else {
+          btn.style('background', '#fffaf2')
+            .style('border-color', c)
+            .style('color', '#1f2937');
+        }
+      }
+
+      const active = new Set(trends.map(t => t.name));
+      const line = d3.line()
+        .x((d, i) => x(i))
+        .y(d => y(d));
+
+      const seriesGroup = svg.append('g');
+      function drawSeries() {
+        seriesGroup.selectAll('*').remove();
+        trends.forEach(t => {
+          if (!active.has(t.name)) return;
+          seriesGroup.append('path')
+            .datum(t.values)
+            .attr('fill', 'none')
+            .attr('stroke', categoryColors[t.category] || '#333')
+            .attr('stroke-width', 2.5)
+            .attr('d', line);
+        });
+      }
+      drawSeries();
+
+      trends.forEach(t => {
+        const color = categoryColors[t.category] || '#333';
+        const btn = legend.append('button')
+          .classed('active', true)
+          .text(`${t.name} · ${t.category}`);
+        setLegendButtonStyle(btn, color, true);
+
+        btn.on('click', () => {
+          if (active.has(t.name)) {
+            active.delete(t.name);
+            btn.classed('active', false);
+            setLegendButtonStyle(btn, color, false);
+          } else {
+            active.add(t.name);
+            btn.classed('active', true);
+            setLegendButtonStyle(btn, color, true);
+          }
+          drawSeries();
+        });
+      });
+
+      svg.append('g')
+        .attr('transform', `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).ticks(5));
+      svg.append('g')
+        .attr('transform', `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(5));
+    }
+
+    function renderSpectralTrends(summary) {
+      const chart = d3.select('#spectralChart');
+      chart.selectAll('*').remove();
+      const legend = d3.select('#spectralLegend');
+      legend.selectAll('*').remove();
+      const reasons = document.getElementById('spectralReasons');
+      reasons.innerHTML = '';
+
+      const repsObj = summary.spectral_representatives || {};
+      const desiredOrder = ['反应物', '产物', '中间加入物质', '中间生成物', '杂质', '变化最大'];
+      const selected = desiredOrder
+        .map(k => repsObj[k])
+        .filter(Boolean)
+        .filter((item, idx, arr) => arr.findIndex(x => x.name === item.name) === idx);
+
+      if (!selected.length) {
+        const pending = !!summary.spectral_async_pending;
+        chart.append('div')
+          .text(pending ? '代表性光谱趋势计算中...' : '无代表性光谱趋势')
+          .style('color', '#999');
+        return;
+      }
+
+      const width = chart.node().clientWidth;
+      const height = chart.node().clientHeight;
+      const margin = { top: 20, right: 40, bottom: 40, left: 60 };
+      const svg = chart.append('svg').attr('width', width).attr('height', height);
+
+      const x = d3.scaleLinear().domain([0, selected[0].values.length - 1]).range([margin.left, width - margin.right]);
+      const allValues = selected.flatMap(s => s.values || []);
+      const y = d3.scaleLinear().domain(d3.extent(allValues)).nice().range([height - margin.bottom, margin.top]);
+      const lineRaw = d3.line().x((d, i) => x(i)).y(d => y(d));
+      const lineSmooth = d3.line()
+        .curve(d3.curveMonotoneX)
+        .x((d, i) => x(i))
+        .y(d => y(d));
+
+      const categoryColors = {
+        '反应物': '#1f5e5a',
+        '产物': '#c85b3a',
+        '中间加入物质': '#2563eb',
+        '中间生成物': '#7a3e9d',
+        '中间体/杂质': '#7a3e9d',
+        '杂质': '#c39b2a'
+      };
+
+      selected.forEach(s => {
+        const color = categoryColors[s.category] || '#374151';
+        svg.append('path')
+          .datum(s.values)
+          .attr('fill', 'none')
+          .attr('stroke', color)
+          .attr('stroke-opacity', 0.35)
+          .attr('stroke-width', 1.8)
+          .attr('d', lineRaw);
+
+        svg.append('path')
+          .datum(s.values)
+          .attr('fill', 'none')
+          .attr('stroke', color)
+          .attr('stroke-width', 2.8)
+          .attr('d', lineSmooth);
+
+        legend.append('button')
+          .classed('active', true)
+          .style('background', color)
+          .style('border-color', color)
+          .style('color', legendTextColor(color))
+          .text(`${s.name} · ${s.category}`);
+
+        const delta = typeof s.delta === 'number' ? s.delta.toFixed(4) : '-';
+        const conf = typeof s.confidence === 'number' ? s.confidence.toFixed(2) : '-';
+        reasons.innerHTML += `<div class="insight-item"><strong>${s.name}</strong>（${s.category}）<br/>Δ=${delta}，置信度=${conf}<br/>原因：${s.reason || '-'}</div>`;
+      });
+
+      svg.append('g')
+        .attr('transform', `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).ticks(5));
+      svg.append('g')
+        .attr('transform', `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(5));
+    }
+
+    function renderHeatmap(summary) {
+      const chart = d3.select('#heatmapChart');
+      chart.selectAll('*').remove();
+
+      const values = summary.heatmap_values || [];
+      const waves = (summary.heatmap_waves || []).map(Number);
+      const times = (summary.heatmap_time_index || []).map(Number);
+      if (!values.length) {
+        chart.append('div').text('无热力图数据').style('color', '#999');
+        return;
+      }
+
+      const width = chart.node().clientWidth;
+      const height = chart.node().clientHeight;
+      const margin = { top: 10, right: 10, bottom: 24, left: 40 };
+      const svg = chart.append('svg').attr('width', width).attr('height', height);
+
+      const x = d3.scaleBand().domain(waves).range([margin.left, width - margin.right]);
+      const y = d3.scaleBand().domain(times).range([margin.top, height - margin.bottom]);
+
+      const flat = values.flat();
+      const color = d3.scaleSequential(d3.interpolateWarm)
+        .domain([d3.min(flat), d3.max(flat)]);
+
+      values.forEach((row, i) => {
+        row.forEach((v, j) => {
+          svg.append('rect')
+            .attr('x', x(waves[j]))
+            .attr('y', y(times[i]))
+            .attr('width', x.bandwidth())
+            .attr('height', y.bandwidth())
+            .attr('fill', color(v));
+        });
+      });
+
+      svg.append('g')
+        .attr('transform', `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).tickValues(waves.filter((_, i) => i % 8 === 0)).tickFormat(d => Math.round(d)));
+      svg.append('g')
+        .attr('transform', `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).tickValues(times.filter((_, i) => i % 5 === 0)));
+    }
+
+    function renderPCA(summary) {
+      const chart = d3.select('#pcaChart');
+      chart.selectAll('*').remove();
+
+      const scores = summary.pca_scores || [];
+      const changePoints = new Set(summary.change_points_index || []);
+      if (!scores.length) {
+        chart.append('div').text('无PC数据').style('color', '#999');
+        return;
+      }
+
+      const width = chart.node().clientWidth;
+      const height = chart.node().clientHeight;
+      const margin = { top: 10, right: 10, bottom: 30, left: 40 };
+      const svg = chart.append('svg').attr('width', width).attr('height', height);
+
+      const xs = scores.map(d => d[0]);
+      const ys = scores.map(d => d[1]);
+      const x = d3.scaleLinear().domain(d3.extent(xs)).nice().range([margin.left, width - margin.right]);
+      const y = d3.scaleLinear().domain(d3.extent(ys)).nice().range([height - margin.bottom, margin.top]);
+
+      svg.selectAll('circle')
+        .data(scores)
+        .enter()
+        .append('circle')
+        .attr('cx', d => x(d[0]))
+        .attr('cy', d => y(d[1]))
+        .attr('r', (d, i) => changePoints.has(i) ? 5 : 3)
+        .attr('fill', (d, i) => changePoints.has(i) ? '#c85b3a' : '#1f5e5a')
+        .attr('opacity', 0.8);
+
+      svg.append('g')
+        .attr('transform', `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).ticks(4));
+      svg.append('g')
+        .attr('transform', `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(4));
+    }
+
+    function renderBaseline(summary) {
+      const box = document.getElementById('baselineSummary');
+      const series = summary.baseline_mean_series || [];
+      box.innerHTML = '';
+      box.innerHTML += `<div>基线方法：${summary.baseline_method || '-'}</div>`;
+      box.innerHTML += `<div>趋势斜率：${summary.baseline_mean_slope?.toFixed?.(6) ?? '-'}</div>`;
+      box.innerHTML += `<div>R²：${summary.baseline_mean_r2?.toFixed?.(3) ?? '-'}</div>`;
+      box.innerHTML += `<div>变化：${summary.baseline_mean_delta?.toFixed?.(4) ?? '-'} (${summary.baseline_mean_delta_pct?.toFixed?.(2) ?? '-'}%)</div>`;
+
+      const chart = d3.select('#baselineChart');
+      chart.selectAll('*').remove();
+      if (!series.length) return;
+
+      const width = chart.node().clientWidth;
+      const height = chart.node().clientHeight;
+      const margin = { top: 10, right: 10, bottom: 20, left: 40 };
+      const svg = chart.append('svg').attr('width', width).attr('height', height);
+
+      const x = d3.scaleLinear().domain([0, series.length - 1]).range([margin.left, width - margin.right]);
+      const y = d3.scaleLinear().domain(d3.extent(series)).nice().range([height - margin.bottom, margin.top]);
+      const line = d3.line().x((d, i) => x(i)).y(d => y(d));
+
+      svg.append('path')
+        .datum(series)
+        .attr('fill', 'none')
+        .attr('stroke', '#1f5e5a')
+        .attr('stroke-width', 2)
+        .attr('d', line);
+
+      svg.append('g')
+        .attr('transform', `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x).ticks(4));
+      svg.append('g')
+        .attr('transform', `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y).ticks(4));
+    }
+  </script>
+</body>
+</html>

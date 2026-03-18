@@ -1,0 +1,53 @@
+# =========================
+# Hidden directories/files
+# =========================
+.*
+**/.*/
+!.gitignore
+!.github/
+!.github/**
+
+# =========================
+# Runtime outputs
+# =========================
+runs/
+runs_*/
+
+# =========================
+# Python cache/build
+# =========================
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# =========================
+# Virtual env
+# =========================
+.venv/
+venv/
+env/
+
+# =========================
+# IDE / OS temp
+# =========================
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# =========================
+# Local temp logs
+# =========================
+*.log
+*.tmp
+
+# Model weights
+*.pt

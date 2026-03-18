@@ -460,7 +460,7 @@ def test_and_visualize_v2(x, y):
     plt.fill_between(x, baseline, true_median, alpha=0.2, color='orange')
 
     plt.tight_layout()
-    plt.savefig('figure.png', dpi=600, bbox_inches='tight', transparent=False)
+    plt.savefig('assets/images/figure.png', dpi=600, bbox_inches='tight', transparent=False)
     # plt.show()
 
     # 残差分析
@@ -573,7 +573,7 @@ if __name__ == "__main__":
     np.random.seed(42)
     x = np.linspace(0, 10, 1000)
     y = np.exp(-(x - 5) ** 2) + 0.1 * x + 0.1 * np.random.normal(size=1000)
-    data = pd.read_csv('./data/滴定实验1027.csv')
+    data = pd.read_csv('./datasets/raw/滴定实验1027.csv')
     x = data.columns[5:].astype(float).astype(int).to_numpy(dtype=int)
     y = data.iloc[100, 5:].to_numpy(dtype=np.float64)
 
